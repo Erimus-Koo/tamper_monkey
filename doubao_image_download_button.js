@@ -27,7 +27,12 @@
   let latestSize = null; // bytes，null 表示未知
 
   function isTargetImageUrl(url) {
-    return typeof url === "string" && url.includes("byteimg.com");
+    if (typeof url !== "string") return false;
+    if (!url.includes("byteimg.com")) return false;
+    // 大图路径含 cgen_wm0，缩略图含 cthumb_lwm
+    // 排除缩略图，只保留大图
+    if (url.includes("cthumb")) return false;
+    return true;
   }
 
   function formatSize(bytes) {
