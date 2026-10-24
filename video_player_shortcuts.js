@@ -124,6 +124,7 @@ z: 播放恢复原速
       font:14px/1.25 'JetBrains Mono',Consolas,Menlo,sans-serif;
       color:#fff;background:#000c;
       padding:.5em .75em;border-radius:.5em;
+      pointer-events: none;
     }`;
       style.setAttribute("data-target", notiName);
       document.head.appendChild(style);
