@@ -478,7 +478,8 @@ m: 静音
     const newBtn = document.createElement("a");
     setupPlayNextButton(newBtn);
     newBtn.className = "auto-play-next-video";
-    nextBtn.parentNode.insertBefore(newBtn, nextBtn); //insert btn
+    // nextBtn.parentNode = .bpx-player-control-bottom-left
+    nextBtn.parentNode.parentNode.insertBefore(newBtn, nextBtn.parentNode); //insert btn
 
     updateBtnStatus();
     console.debug(`${N}自动连播:`, autoPlayNext);
