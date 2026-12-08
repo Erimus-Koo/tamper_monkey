@@ -476,6 +476,11 @@
   const rawGistCfg = GM_getValue(GIST_KEY, JSON.stringify(defaultGistSetting));
   let gistData = JSON.parse(rawGistCfg);
 
+  // 只读模式：只从 Gist 拉取 subscribedAuthorsText，不回写
+  // 默认开启，适合通过飞书/脚本等外部方式管理订阅列表的场景
+  const GIST_READONLY_KEY = "bilibili_watchlater_gist_readonly";
+  let gistReadonly = GM_getValue(GIST_READONLY_KEY, true);
+
   // 自动收藏状态
   let isRunning = false;
   let isPaused = false;
@@ -646,8 +651,20 @@
       if (!data.updateTime) data.updateTime = "";
 
       console.log(
-        `${N}📥 Gist时间: ${gistConfig.updateTime}, 本地时间: ${data.updateTime}`,
+        `${N}📥 Gist时间: ${gistConfig.updateTime}, 本地时间: ${data.updateTime}, 只读模式: ${gistReadonly}`,
       );
+
+      // 只读模式：无论时间比较结果，先强制用 Gist 的订阅列表覆盖本地
+      if (gistReadonly && gistConfig.subscribedAuthorsText) {
+        if (gistConfig.subscribedAuthorsText !== data.subscribedAuthorsText) {
+          console.log(`${N}👇 只读模式，强制更新本地订阅列表`);
+          data.subscribedAuthorsText = gistConfig.subscribedAuthorsText;
+          data.subscribedAuthors = parseAuthors(gistConfig.subscribedAuthorsText);
+          saveStorageData(data);
+        } else {
+          console.log(`${N}💚 只读模式，订阅列表无变化`);
+        }
+      }
 
       // 本地配置较新
       if (data.updateTime > gistConfig.updateTime) {
@@ -658,35 +675,23 @@
         };
         const message = await uploadGistContent(uploadData);
         console.log(`${N}👆 本地较新，上传到 Gist:`, message);
-
-        // 更新本地时间
         data.updateTime = uploadData.updateTime;
         saveStorageData(data);
-
-        if (showSuccessToast) {
-          showToast("✅ 已同步到 Gist", "success");
-        }
-      }
-      // Gist 较新
-      else if (gistConfig.updateTime > data.updateTime) {
+        if (showSuccessToast) showToast("✅ 已同步到 Gist", "success");
+      } else if (gistConfig.updateTime > data.updateTime) {
+        // Gist 较新，更新本地
         console.log(`${N}👇 Gist 较新，更新本地`);
         data.subscribedAuthorsText = gistConfig.subscribedAuthorsText || "";
         data.subscribedAuthors = parseAuthors(data.subscribedAuthorsText);
-        // 如果 Gist 有 lastStopId 则使用，否则保留本地的
         if (gistConfig.lastStopId) {
           data.lastStopId = gistConfig.lastStopId;
         }
         data.updateTime = gistConfig.updateTime;
         saveStorageData(data);
-
-        if (showSuccessToast) {
-          showToast("✅ 已从 Gist 更新", "success");
-        }
+        if (showSuccessToast) showToast("✅ 已从 Gist 更新", "success");
       } else {
         console.log(`${N}💚 Gist 和本地时间相同`);
-        if (showSuccessToast) {
-          showToast("✅ 数据已是最新", "success");
-        }
+        if (showSuccessToast) showToast("✅ 数据已是最新", "success");
       }
     } catch (error) {
       console.error(`${N}Gist 同步失败:`, error);
@@ -1152,6 +1157,8 @@
       .auto-collect-dialog .hint{margin:12px 0;font-size:12px;color:#999}
       .auto-collect-dialog .gist-section{margin-top:16px;padding-top:16px;border-top:1px solid #eee}
       .auto-collect-dialog .gist-section input{width:100%;padding:8px 12px;margin-bottom:8px;border:1px solid #ddd;border-radius:6px;font-size:14px}
+      .auto-collect-dialog .gist-readonly-label{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#555;margin-bottom:8px;cursor:pointer;line-height:1.5}
+      .auto-collect-dialog .gist-readonly-label input[type="checkbox"]{width:auto;margin-top:3px;flex-shrink:0}
       .auto-collect-dialog .btn-gist-sync{width:100%;padding:10px;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;margin-top:4px}
       .auto-collect-dialog .btn-gist-sync:hover{background:#218838}
       .auto-collect-dialog .btn-set-lastid{width:100%;padding:10px;background:#00a1d6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;margin-top:4px}
@@ -1213,6 +1220,7 @@
             <input id="gist-id" placeholder="Gist ID (32位字符)" value="">
             <input id="gist-file" placeholder="文件名 (xxx.yaml)" value="">
             <input id="gist-token" placeholder="Token (ghp_...)" value="">
+            <label class="gist-readonly-label"><input type="checkbox" id="gist-readonly"> 只读模式：只拉取订阅列表，不回写（通过飞书/脚本等外部方式管理时勾选）</label>
             <button class="btn-gist-sync">从 Gist 同步</button>
           </div>
           <div class="gist-section">
@@ -1304,6 +1312,7 @@
       modal.querySelector("#gist-id").value = gistData.id;
       modal.querySelector("#gist-file").value = gistData.file;
       modal.querySelector("#gist-token").value = gistData.token;
+      modal.querySelector("#gist-readonly").checked = gistReadonly;
       modal.querySelector("#last-stop-id").value = data.lastStopId || "";
       modal.classList.add("show");
     };
@@ -1385,6 +1394,8 @@
       gistData.file = modal.querySelector("#gist-file").value || "";
       gistData.token = modal.querySelector("#gist-token").value || "";
       GM_setValue(GIST_KEY, JSON.stringify(gistData));
+      gistReadonly = modal.querySelector("#gist-readonly").checked;
+      GM_setValue(GIST_READONLY_KEY, gistReadonly);
 
       modal.classList.remove("show");
       console.log(
