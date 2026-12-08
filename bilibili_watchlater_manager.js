@@ -1016,18 +1016,18 @@
       const videoId = extractVideoId(item);
       const videoTitle = extractVideoTitle(item);
 
-      // 记录本次前5个视频 ID 作为下次停止位置
+      // 如果遇到上次记录的任意停止位置，说明已经扫描到旧内容了
+      if (stopIds.length && videoId && stopIds.includes(videoId)) {
+        console.log(`${N}⏹ 到达上次停止位置: ${videoTitle} (${videoId})`);
+        break;
+      }
+
+      // 记录本次前5个视频 ID 作为下次停止位置（在 stopId 检查之后，确保不会把 stopId 记进去）
       if (firstIds.length < 5 && videoId) {
         firstIds.push(videoId);
         if (firstIds.length === 1) {
           console.log(`${N}记录本次第一个视频作为下次停止位置: ${videoTitle} (${videoId})`);
         }
-      }
-
-      // 如果遇到上次记录的任意停止位置，说明已经扫描到旧内容了
-      if (stopIds.length && videoId && stopIds.includes(videoId)) {
-        console.log(`${N}⏹ 到达上次停止位置: ${videoTitle} (${videoId})`);
-        break;
       }
 
       // 如果已经添加过，有stopId时继续扫描，否则停止
@@ -1314,6 +1314,7 @@
       modal.querySelector("#gist-token").value = gistData.token;
       modal.querySelector("#gist-readonly").checked = gistReadonly;
       modal.querySelector("#last-stop-id").value = data.lastStopId || "";
+      modal.classList.add("show");
     };
 
     modal.querySelector(".btn-set-lastid").onclick = () => {
