@@ -493,7 +493,7 @@
       return {
         subscribedAuthorsText: "", // 原始文本，包含注释
         subscribedAuthors: [], // 清洗后的作者列表 [{author, conditions}]
-        lastStopId: "",
+        lastStopId: "",  // 多行字符串，每行一个 BV 号，最多保留5个
         addedIds: [],
         updateTime: "", // 用于Gist同步
       };
@@ -979,16 +979,16 @@
       `${N}🚀 开始自动收藏，订阅作者: ${subscribedAuthors.map((cfg) => cfg.author).join(", ")}`,
     );
 
-    const stopId = fromStart ? "" : data.lastStopId;
-    const maxItems = fromStart ? 100 : stopId ? 500 : 100;
+    const stopIds = fromStart ? [] : (data.lastStopId || "").split("\n").map(s => s.trim()).filter(Boolean);
+    const maxItems = fromStart ? 100 : stopIds.length ? 500 : 100;
 
-    if (stopId) {
-      console.log(`${N}上次停止位置ID: ${stopId}`);
+    if (stopIds.length) {
+      console.log(`${N}上次停止位置ID: ${stopIds.join(", ")}`);
     } else {
       console.log(`${N}从头开始扫描`);
     }
 
-    let firstId = "";
+    const firstIds = [];  // 本次扫描前5个视频的 ID
     const newAddedIds = [];
     let processedItemCount = 0;
 
@@ -1016,24 +1016,24 @@
       const videoId = extractVideoId(item);
       const videoTitle = extractVideoTitle(item);
 
-      // 记录第一个视频的ID作为下次的停止位置
-      if (processedItemCount === 0 && videoId) {
-        firstId = videoId;
-        console.log(
-          `${N}记录本次第一个视频作为下次停止位置: ${videoTitle} (${videoId})`,
-        );
+      // 记录本次前5个视频 ID 作为下次停止位置
+      if (firstIds.length < 5 && videoId) {
+        firstIds.push(videoId);
+        if (firstIds.length === 1) {
+          console.log(`${N}记录本次第一个视频作为下次停止位置: ${videoTitle} (${videoId})`);
+        }
       }
 
-      // 如果遇到上次记录的停止位置，说明已经扫描到旧内容了
-      if (stopId && videoId === stopId) {
-        console.log(`${N}⏹ 到达上次停止位置: ${videoTitle} (${stopId})`);
+      // 如果遇到上次记录的任意停止位置，说明已经扫描到旧内容了
+      if (stopIds.length && videoId && stopIds.includes(videoId)) {
+        console.log(`${N}⏹ 到达上次停止位置: ${videoTitle} (${videoId})`);
         break;
       }
 
       // 如果已经添加过，有stopId时继续扫描，否则停止
       if (videoId && data.addedIds.includes(videoId)) {
         item.classList.add("added-to-watch-later");
-        if (stopId) {
+        if (stopIds.length) {
           console.log(
             `${N}⏭ 遇到已添加视频，继续扫描: ${videoTitle} (${videoId})`,
           );
@@ -1057,8 +1057,8 @@
       console.log(`${N}已扫描 ${processedItemCount} 个动态`);
     }
 
-    if (firstId) {
-      data.lastStopId = firstId;
+    if (firstIds.length) {
+      data.lastStopId = firstIds.join("\n");
     }
     if (newAddedIds.length > 0) {
       data.addedIds = [...newAddedIds, ...data.addedIds].slice(0, 1000);
@@ -1070,16 +1070,16 @@
     await syncGist();
 
     // 更新页面上的停止位置标记
-    if (firstId) {
+    if (firstIds.length) {
       // 移除所有旧的停止位置标记
       document.querySelectorAll(".last-stop-position").forEach((item) => {
         item.classList.remove("last-stop-position");
       });
 
-      // 给新的停止位置添加标记
+      // 给新的停止位置添加标记（前5个都标记）
       document.querySelectorAll(".bili-dyn-list__item").forEach((item) => {
         const videoId = extractVideoId(item);
-        if (videoId === firstId) {
+        if (videoId && firstIds.includes(videoId)) {
           item.classList.add("last-stop-position");
         }
       });
@@ -1225,9 +1225,9 @@
           </div>
           <div class="gist-section">
             <h4>📍 设置停止位置</h4>
-            <input id="last-stop-id" placeholder="输入视频ID (如: BV1xx...)" value="">
+            <textarea id="last-stop-id" rows="5" placeholder="每行一个视频ID（BV 开头），最多5个" style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;resize:vertical;font-family:monospace;"></textarea>
             <button class="btn-set-lastid">设置停止位置</button>
-            <div class="hint">设置后下次运行将扫描到此视频为止</div>
+            <div class="hint">设置后下次运行将扫描到列表内任意一个视频为止</div>
           </div>
           <div class="gist-section">
             <h4>🗑️ 清除记录</h4>
@@ -1314,27 +1314,26 @@
       modal.querySelector("#gist-token").value = gistData.token;
       modal.querySelector("#gist-readonly").checked = gistReadonly;
       modal.querySelector("#last-stop-id").value = data.lastStopId || "";
-      modal.classList.add("show");
     };
 
     modal.querySelector(".btn-set-lastid").onclick = () => {
-      const inputId = modal.querySelector("#last-stop-id").value.trim();
-      if (!inputId) {
+      const raw = modal.querySelector("#last-stop-id").value;
+      const ids = raw.split("\n").map(s => s.trim()).filter(Boolean);
+      if (!ids.length) {
         alert("请输入视频ID！");
         return;
       }
-
-      // 验证ID格式（BV开头）
-      if (!inputId.startsWith("BV")) {
-        alert("视频ID格式错误！应该是 BV 开头的字符串");
+      const invalid = ids.filter(id => !id.startsWith("BV"));
+      if (invalid.length) {
+        alert(`以下 ID 格式错误（应以 BV 开头）：\n${invalid.join("\n")}`);
         return;
       }
-
+      const limited = ids.slice(0, 5);
       const data = getStorageData();
-      data.lastStopId = inputId;
+      data.lastStopId = limited.join("\n");
       saveStorageData(data);
-      console.log(`${N}✅ 已设置停止位置: ${inputId}`);
-      alert(`已设置停止位置: ${inputId}`);
+      console.log(`${N}✅ 已设置停止位置: ${limited.join(", ")}`);
+      alert(`已设置 ${limited.length} 个停止位置`);
     };
 
     modal.querySelector(".btn-clear-record").onclick = () => {
@@ -1487,7 +1486,8 @@
             item.classList.add("added-to-watch-later");
           }
           // 标记上次停止位置（只要扫描过就标记，不一定要添加过）
-          if (videoId && data.lastStopId && videoId === data.lastStopId) {
+          const stopIds = (data.lastStopId || "").split("\n").map(s => s.trim()).filter(Boolean);
+          if (videoId && stopIds.includes(videoId)) {
             item.classList.add("last-stop-position");
           }
         },
