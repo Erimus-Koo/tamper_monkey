@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Video Player Shortcuts
-// @version      0.2.2
+// @version      0.2.3
 // @description  Add shortcut to video player
 // @author       Erimus
 // @match        *://*
@@ -23,7 +23,7 @@ z: 播放恢复原速
 (function () {
   ("use strict");
 
-  const blacklist = ["bilibili"];
+  const blacklist = ["bilibili", "interview"];
   let videoObj = null; //当前正在操作的视频（含音频）
   let videoObjAll = new Set(); //所有播放器组
 
