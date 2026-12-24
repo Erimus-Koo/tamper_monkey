@@ -1156,7 +1156,7 @@
       .auto-collect-dialog textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:6px;font-size:14px;resize:vertical;font-family:sans-serif;}
       .auto-collect-dialog .hint{margin:12px 0;font-size:12px;color:#999}
       #authors-input{height:100%;}
-      #last-stop-id{height:calc(16px + 6lh)}
+      #last-stop-id:first-of-type{height:calc(16px + 6lh)}
       .auto-collect-dialog .gist-section{margin-top:16px;padding-top:16px;border-top:1px solid #eee}
       .auto-collect-dialog .gist-section input{width:100%;padding:8px 12px;margin-bottom:8px;border:1px solid #ddd;border-radius:6px;font-size:14px}
       .auto-collect-dialog .gist-readonly-label{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#555;margin-bottom:8px;cursor:pointer;line-height:1.5}
